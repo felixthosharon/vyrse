@@ -1,6 +1,6 @@
 import { IS_PHONE } from "@/services/phone";
 
-export type SettingsPage = "assistant" | "models" | "voice" | "memory" | "reminders" | "alexa" | "phone" | "connections" | "usage" | "skills" | "appearance" | "about";
+export type SettingsPage = "assistant" | "models" | "voice" | "shortcuts" | "memory" | "reminders" | "alexa" | "phone" | "connections" | "usage" | "skills" | "appearance" | "about";
 
 /** One searchable setting: `label` is the row's exact on-screen label (used to scroll to it). */
 export interface SettingEntry {
@@ -22,10 +22,12 @@ const ALL: SettingEntry[] = [
   { label: "Reasoning when typing", page: "assistant", keywords: "thinking effort slow careful" },
   { label: "Approvals", page: "assistant", keywords: "permission ask risky safety autonomy" },
   { label: "Wake word “VYRSE”", page: "voice", keywords: "hey wake listen always hotword" },
-  { label: "Talk shortcut", page: "voice", keywords: "push to talk hotkey keyboard", pc: true },
-  { label: "Quick ask", page: "voice", keywords: "alt space bar popup", pc: true },
-  { label: "What's this?", page: "voice", keywords: "explain screen select box drag region shortcut snip what is this", pc: true },
-  { label: "Dictate anywhere", page: "voice", keywords: "dictation type speech to text", pc: true },
+  { label: "Inside VYRSE", page: "shortcuts", keywords: "keyboard shortcuts hotkeys keys ctrl command palette new chat history", pc: true },
+  { label: "Anywhere on your PC", page: "shortcuts", keywords: "keyboard shortcuts global hotkeys keys", pc: true },
+  { label: "Talk shortcut", page: "shortcuts", keywords: "push to talk hotkey keyboard", pc: true },
+  { label: "Quick ask", page: "shortcuts", keywords: "alt space bar popup", pc: true },
+  { label: "What's this?", page: "shortcuts", keywords: "explain screen select box drag region shortcut snip what is this", pc: true },
+  { label: "Dictate anywhere", page: "shortcuts", keywords: "dictation type speech to text", pc: true },
   { label: "Voice output", page: "voice", keywords: "speaker headphones echo bluetooth sound device", pc: true },
   { label: "Microphone", page: "voice", keywords: "mic input headset", pc: true },
   { label: "Teach it your voice", page: "voice", keywords: "train wake word my voice record vyrse", pc: true },

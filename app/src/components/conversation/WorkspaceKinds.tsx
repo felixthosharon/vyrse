@@ -56,6 +56,7 @@ import { cn } from "@/lib/utils";
 import { Ring } from "./ArtifactKinds";
 import { CountUp, motionOff, stagger, useCountUp } from "./motion";
 import { playUiSound } from "@/lib/vyrse/ui-sounds";
+import { watchMaxFps } from "@/lib/vyrse/frame-pace";
 
 /**
  * Workspace kinds for dashboards: column and line charts that build themselves, gauges, sparklines, icon
@@ -1103,6 +1104,16 @@ export function AppFrame({ html, title, onSend }: { html: string; title: string;
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
   }, []);
+  // The page's animations follow VYRSE's frame rate (app-frame.html paces them inside the frame).
+  const fpsRef = useRef(60);
+  useEffect(
+    () =>
+      watchMaxFps((fps) => {
+        fpsRef.current = fps;
+        ref.current?.contentWindow?.postMessage({ type: "vyrse-app-fps", fps }, "*");
+      }),
+    [],
+  );
   const load = () => {
     const el = ref.current;
     if (!el?.contentWindow) return;
@@ -1112,7 +1123,7 @@ export function AppFrame({ html, title, onSend }: { html: string; title: string;
       Object.entries(APP_THEME).map(([k, v]) => [k, css.getPropertyValue(v).trim()]),
     );
     el.contentWindow.postMessage(
-      { type: "vyrse-app", html, theme, dark: !el.closest(".light") },
+      { type: "vyrse-app", html, theme, dark: !el.closest(".light"), fps: fpsRef.current },
       "*",
     );
   };

@@ -22,9 +22,23 @@ let timer: ReturnType<typeof setTimeout> | null = null;
 /** when the next frame may run */
 let due = 0;
 
+const fpsWatchers = new Set<(fps: number) => void>();
+
 /** Most frames a second for every subscriber (VYRSE: 60 focused, 30 not). */
 export function setMaxFps(fps: number): void {
-  maxFps = Math.max(1, Math.min(240, fps));
+  const next = Math.max(1, Math.min(240, fps));
+  if (next === maxFps) return;
+  maxFps = next;
+  fpsWatchers.forEach((w) => w(maxFps));
+}
+
+/** The current cap, now and whenever it changes (workspace mini-apps run their own clock in their frame). */
+export function watchMaxFps(fn: (fps: number) => void): () => void {
+  fpsWatchers.add(fn);
+  fn(maxFps);
+  return () => {
+    fpsWatchers.delete(fn);
+  };
 }
 
 /** Run `fn` on every paced frame until the returned function is called. */
@@ -36,9 +50,28 @@ export function onFrame(fn: FrameFn): () => void {
   };
 }
 
+let paused = false;
+
+/**
+ * Stop every paced frame while nothing can be seen (VYRSE minimised or hidden), and pick up again after.
+ * The desktop keeps the page running in the background (the mic must), so this is what stops the drawing.
+ */
+export function setPaced(paused_: boolean): void {
+  if (paused === paused_) return;
+  paused = paused_;
+  if (paused) {
+    if (raf) cancelAnimationFrame(raf);
+    if (timer) clearTimeout(timer);
+    raf = 0;
+    timer = null;
+  } else {
+    schedule(performance.now());
+  }
+}
+
 function tick(now: number): void {
   raf = 0;
-  if (subscribers.size === 0) return;
+  if (subscribers.size === 0 || paused) return;
   const interval = 1000 / maxFps;
   // `due` moves on by a whole frame each time, so the average rate holds even when the screen's frames don't
   // divide evenly (144 Hz still gives 60, not 48). The 1.5 ms slack takes a screen frame that lands a hair early.
@@ -56,7 +89,7 @@ function tick(now: number): void {
 }
 
 function schedule(now: number): void {
-  if (subscribers.size === 0 || raf || timer) return;
+  if (subscribers.size === 0 || raf || timer || paused) return;
   // Sleep until just before the next frame is due, then ask for the screen frame after that.
   const wait = due - now - 4;
   if (wait > 1) {

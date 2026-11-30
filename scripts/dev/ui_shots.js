@@ -63,6 +63,7 @@ async function run(size, theme, first) {
     ['3-long', async () => { await type(win, 'show me a chart of my screen time this week and a table of my top apps'); await sleep(8000) }],
     ['4-settings', async () => { await click(win, '[aria-label="Settings"]'); await sleep(1200) }],
     ['5-settings-voice', async () => { await clickText(win, 'Voice'); await sleep(1000) }],
+    ['5b-settings-shortcuts', async () => { await key(win, '/', { ctrl: true }); await sleep(1200) }],
     ['6-settings-appearance', async () => { await clickText(win, 'Appearance'); await sleep(1000) }],
     ['7-history', async () => { await click(win, '[aria-label="Close settings"]'); await sleep(500); await click(win, '[aria-label="History"]'); await sleep(1200) }],
     ['9-workspace', async () => { await click(win, '[aria-label="Close history"]'); await sleep(400); await click(win, '[aria-label^="Show workspace"]'); await sleep(1500) }],

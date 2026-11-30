@@ -9,6 +9,71 @@
       content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:"
     />
     <script>
+      // Runs inside the mini app (copied in as source). A page's own animation loop or endless CSS animation
+      // otherwise draws at the screen's full rate (up to 240 times a second) in its own process, even while
+      // VYRSE is in the background: measured 2026-12-01 at ~7% of a core for one open mini app. Same idea as
+      // src/lib/vyrse/frame-pace.ts: requestAnimationFrame callbacks and endless CSS animations step together
+      // at most `fps` times a second, sleeping on a timer in between. VYRSE sends the new rate as it changes.
+      function pace(fps) {
+        var nativeRaf = window.requestAnimationFrame.bind(window);
+        var queue = new Map();
+        var nextId = 0, due = 0, raf = 0, timer = 0;
+        function tick(now) {
+          raf = 0;
+          if (!queue.size) return;
+          var interval = 1000 / fps;
+          if (now >= due - 1.5) {
+            due = now - due > interval ? now + interval : due + interval;
+            var run = queue;
+            queue = new Map();
+            run.forEach(function (cb) {
+              try { cb(now); } catch (err) { setTimeout(function () { throw err; }); }
+            });
+          }
+          schedule(now);
+        }
+        function schedule(now) {
+          if (!queue.size || raf || timer) return;
+          var wait = due - now - 4;
+          if (wait > 1) timer = setTimeout(function () { timer = 0; if (!raf) raf = nativeRaf(tick); }, wait);
+          else raf = nativeRaf(tick);
+        }
+        window.requestAnimationFrame = function (cb) {
+          queue.set(++nextId, cb);
+          schedule(performance.now());
+          return nextId;
+        };
+        window.cancelAnimationFrame = function (id) { queue.delete(id); };
+
+        // Endless CSS animations: paused, and moved on by hand on the same frames.
+        var held = [];
+        function scan(now) {
+          var next = [];
+          document.getAnimations().forEach(function (anim) {
+            if (anim.playState === "idle" || anim.playState === "finished") return;
+            if (!anim.effect || anim.effect.getTiming().iterations !== Infinity) return;
+            for (var i = 0; i < held.length; i++) if (held[i].anim === anim) { next.push(held[i]); return; }
+            if (anim.playState !== "running") return; // paused by the page itself
+            var t = Number(anim.currentTime || 0);
+            anim.pause();
+            next.push({ anim: anim, offset: t - now });
+          });
+          held = next;
+        }
+        var lastScan = -Infinity;
+        function step(now) {
+          if (now - lastScan > 1000) { lastScan = now; scan(now); }
+          held.forEach(function (h) { if (h.anim.playState !== "idle") h.anim.currentTime = now + h.offset; });
+          if (held.length) window.requestAnimationFrame(step);
+          else setTimeout(function () { window.requestAnimationFrame(step); }, 1000);
+        }
+        window.requestAnimationFrame(step);
+
+        addEventListener("message", function (e) {
+          if (e.source === parent && e.data && e.data.type === "vyrse-app-fps") fps = Math.max(1, Math.min(240, Number(e.data.fps) || 60));
+        });
+      }
+
       (function () {
         var loaded = false;
         addEventListener("message", function (e) {
@@ -29,6 +94,9 @@
             // Storage throws in an opaque origin: give pages an in-memory stand-in so they still work.
             "<script>(function(){function mem(){var m={};return{getItem:function(k){return Object.prototype.hasOwnProperty.call(m,k)?m[k]:null},setItem:function(k,v){m[k]=String(v)},removeItem:function(k){delete m[k]},clear:function(){m={}},key:function(i){return Object.keys(m)[i]||null},get length(){return Object.keys(m).length}}}" +
             "['localStorage','sessionStorage'].forEach(function(n){try{window[n].getItem('x')}catch(e){try{Object.defineProperty(window,n,{value:mem(),configurable:true})}catch(_){}}})})()<\/script>";
+          // The page's animations run on VYRSE's clock (60 frames a second while VYRSE is in front, 30 when not).
+          var fps = Math.max(1, Math.min(240, Number(d.fps) || 60));
+          head += "<script>(" + pace.toString() + ")(" + fps + ")<\/script>";
           // vyrse.send("…"): the page tells VYRSE something, as the user's message (VYRSE limits how often).
           head +=
             "<script>window.vyrse={send:function(t){parent.postMessage({type:'vyrse-app-send',text:String(t).slice(0,400)},'*')}}<\/script>";

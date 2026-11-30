@@ -475,7 +475,14 @@ export function VyrseProvider({ children }: { children: ReactNode }) {
   const cancelRef = useRef<() => void>(() => {});
   useEffect(() => {
     if (!api.voice) return;
-    const controller = new VoiceController(IS_PHONE ? withLocalWake(api.voice) : api.voice, {
+    const voice = api.voice;
+    // The wake word is listened for in VYRSE itself (a worker), on the phone and on the PC: see local-wake.ts.
+    const backend = IS_PHONE
+      ? withLocalWake(voice)
+      : voice.wakeModel
+        ? withLocalWake(voice, { where: "PC", loadModel: () => voice.wakeModel!() })
+        : voice;
+    const controller = new VoiceController(backend, {
       onPhase: (phase: VoicePhase) => {
         if (IS_PHONE) console.info(`[vyrse:voice] ${phase}`);
         const wasSpeaking = voicePhaseRef.current === "speaking";
@@ -575,7 +582,8 @@ export function VyrseProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  // Ctrl+N new chat, Ctrl+K search history, Ctrl+, settings.
+  // Ctrl+N new chat, Ctrl+H history, Ctrl+, settings, Ctrl+/ the shortcuts list (Ctrl+K is the command palette's).
+  // Keep Settings → Keyboard shortcuts (ShortcutsSection IN_APP_SHORTCUTS) in step with these.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
@@ -586,7 +594,7 @@ export function VyrseProvider({ children }: { children: ReactNode }) {
         dispatch({ type: "ui/settings", open: false });
         dispatch({ type: "ui/history", open: false });
         window.setTimeout(() => document.querySelector<HTMLTextAreaElement>("textarea[data-composer]")?.focus(), 0);
-      } else if (key === "k") {
+      } else if (key === "h") {
         e.preventDefault();
         dispatch({ type: "ui/settings", open: false });
         dispatch({ type: "ui/history", open: !stateRef.current.ui.historyOpen });
@@ -594,6 +602,11 @@ export function VyrseProvider({ children }: { children: ReactNode }) {
         e.preventDefault();
         dispatch({ type: "ui/history", open: false });
         dispatch({ type: "ui/settings", open: !stateRef.current.ui.settingsOpen });
+      } else if (key === "/" && !IS_PHONE) {
+        e.preventDefault();
+        dispatch({ type: "ui/history", open: false });
+        dispatch({ type: "ui/settings", open: true });
+        window.setTimeout(() => window.dispatchEvent(new CustomEvent("vyrse:open-settings-page", { detail: "shortcuts" })), 50);
       }
     };
     window.addEventListener("keydown", onKey);

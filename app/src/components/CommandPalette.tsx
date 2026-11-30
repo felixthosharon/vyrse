@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, Captions, Cpu, History, Mic, Moon, PanelRight, Plus, ScanSearch, Settings2, Sparkles, Sun, Trash2, UserRound, Wand2 } from "lucide-react";
+import { ArrowRight, Captions, Cpu, History, Keyboard, Mic, Moon, PanelRight, Plus, ScanSearch, Settings2, Sparkles, Sun, Trash2, UserRound, Wand2 } from "lucide-react";
 import { useVyrse } from "@/lib/vyrse/store";
 import { IS_PHONE } from "@/services/phone";
 import { getDesktopBridge } from "@/services/hermes/bridge";
@@ -43,9 +43,12 @@ export function CommandPalette() {
   const commands = useMemo<Command[]>(() => {
     const light = v.resolvedTheme === "light";
     const list: Command[] = [
-      { id: "new", label: "New conversation", icon: Plus, keywords: "chat start fresh", run: v.startNew },
-      { id: "history", label: "Conversation history", icon: History, keywords: "past chats", run: () => v.setHistoryOpen(true) },
-      { id: "settings", label: "Settings", icon: Settings2, keywords: "preferences options", run: () => v.setSettingsOpen(true) },
+      { id: "new", label: "New conversation", hint: IS_PHONE ? undefined : "Ctrl + N", icon: Plus, keywords: "chat start fresh", run: v.startNew },
+      { id: "history", label: "Conversation history", hint: IS_PHONE ? undefined : "Ctrl + H", icon: History, keywords: "past chats", run: () => v.setHistoryOpen(true) },
+      { id: "settings", label: "Settings", hint: IS_PHONE ? undefined : "Ctrl + ,", icon: Settings2, keywords: "preferences options", run: () => v.setSettingsOpen(true) },
+      ...(IS_PHONE
+        ? []
+        : [{ id: "shortcuts", label: "Keyboard shortcuts", hint: "Ctrl + /", icon: Keyboard, keywords: "hotkeys keys keyboard ctrl", run: () => { v.setSettingsOpen(true); window.setTimeout(() => openSettingsPage("shortcuts"), 50); } }]),
       { id: "theme", label: light ? "Dark theme" : "Light theme", icon: light ? Moon : Sun, keywords: "appearance mode colour", run: () => v.setSettings({ theme: light ? "dark" : "light" }) },
       { id: "setup", label: "Get to know you (personal setup)", icon: UserRound, keywords: "profile personalise onboarding redo", run: () => startPersonalSetup(v) },
       v.recording

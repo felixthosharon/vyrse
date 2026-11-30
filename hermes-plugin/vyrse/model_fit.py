@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
-from typing import Dict, Optional
+from typing import Dict, Optional, Tuple
 
 logger = logging.getLogger(__name__)
 
@@ -25,14 +25,29 @@ def template_dir() -> Path:
     return Path(__file__).resolve().parents[2] / "assets" / "templates"
 
 
+# Reading a GGUF header parses the whole vocabulary (~0.25 s of CPU per model). models_watch asks every 10 s, which
+# cost Hermes ~8% of a core all the time (measured 2026-12-01), so each file is read once per size + date.
+_ARCH_CACHE: Dict[Tuple[str, int, int], str] = {}
+
+
 def architecture(path: Path) -> str:
+    try:
+        st = path.stat()
+        key = (str(path), st.st_size, st.st_mtime_ns)
+    except OSError:
+        key = None
+    if key is not None and key in _ARCH_CACHE:
+        return _ARCH_CACHE[key]
     try:
         from hermes_cli.local_runtime.gguf import read_gguf_header
 
-        return read_gguf_header(path).architecture
+        arch = read_gguf_header(path).architecture
     except Exception:
         name = path.name.lower()
-        return "gemma3" if ("gemma-3" in name or "gemma3" in name) else ""
+        arch = "gemma3" if ("gemma-3" in name or "gemma3" in name) else ""
+    if key is not None:
+        _ARCH_CACHE[key] = arch
+    return arch
 
 
 def needed(models_dir: Path, overrides: Dict[str, dict]) -> Dict[str, dict]:

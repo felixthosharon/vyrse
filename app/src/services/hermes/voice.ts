@@ -5,7 +5,9 @@ const LEASE = "vyrse:voice";
 
 /**
  * Hermes' voice plumbing, used by the VYRSE voice controller:
- * - wake word: `wake.start {client_capture}` + `wake.feed` (Hermes runs the "wairz" engine) → `wake.detected`
+ * - wake word: `wake.start {client_capture}` + `wake.feed` (Hermes runs the "wairz" engine) → `wake.detected`.
+ *   The app itself doesn't use this any more (lib/voice/local-wake.ts listens with the same model in a worker,
+ *   so the mic isn't streamed into Hermes 10 times a second); it stays as the fallback.
  * - speech-to-text: `POST /api/audio/transcribe` (Hermes' faster-whisper)
  * - text-to-speech: `/api/audio/speak-stream` WebSocket (Hermes' Kokoro, sentence-streamed PCM)
  * VYRSE owns only the microphone and the speaker.
@@ -41,6 +43,11 @@ export class HermesVoice implements VoiceBackend {
 
   onWake(callback: () => void): () => void {
     return this.gateway.on("wake.detected", () => callback());
+  }
+
+  /** The installed wake-word model (the user's own trained one, if they made it), with the config's tuning. */
+  wakeModel(): Promise<unknown> {
+    return this.gateway.rest("/api/plugins/vyrse/wake-model");
   }
 
   async warm(active: boolean): Promise<void> {

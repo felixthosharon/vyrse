@@ -1,6 +1,8 @@
 import { app, BrowserWindow, shell } from 'electron'
 import path from 'node:path'
 
+import { IPC_CHANNELS } from '../shared/backend-types'
+
 /**
  * The renderer is the existing VYRSE UI: a Vite dev server in development
  * (VYRSE_RENDERER_URL) or the built `app/dist/index.html` in production.
@@ -33,6 +35,16 @@ export function createMainWindow(rendererUrl: string | undefined, rendererIndex:
     win.setPosition(-6000, -6000)
     win.showInactive()
   })
+
+  // Background throttling is off (above), so a minimised window would keep running its animations unseen
+  // (measured 2026-12-01: ~11% of a core). Tell the page, and it pauses its frame clock; the mic keeps going.
+  const shown = (value: boolean) => () => {
+    if (!win.isDestroyed()) win.webContents.send(IPC_CHANNELS.windowShown, value && !win.isMinimized() && win.isVisible())
+  }
+  win.on('minimize', shown(false))
+  win.on('hide', shown(false))
+  win.on('restore', shown(true))
+  win.on('show', shown(true))
 
   // Voice needs the microphone; nothing else (camera, geolocation, notifications, clipboard…) is granted.
   // Copy buttons write through the main process instead (desktop.copyText).

@@ -44,6 +44,7 @@ export const IPC_CHANNELS = {
   status: 'vyrse:backend:status',
   presence: 'vyrse:presence',
   orbState: 'vyrse:orb-state',
+  windowShown: 'vyrse:window-shown',
   showMain: 'vyrse:show-main',
   orbInteractive: 'vyrse:orb-interactive',
   setTalkShortcut: 'vyrse:set-talk-shortcut',
@@ -188,6 +189,8 @@ export interface VyrseBridge {
     presence(state: OrbState): void
     /** orb window: presence updates */
     onOrbState(callback: (state: OrbState) => void): () => void
+    /** main window: false while minimised or hidden (nothing on screen to animate), true when back */
+    onWindowShown?(callback: (shown: boolean) => void): () => void
     /** bring the main window to the front */
     showMain(): void
     /** orb window: take mouse input while the pointer is over the pill */

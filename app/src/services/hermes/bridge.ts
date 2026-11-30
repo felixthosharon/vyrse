@@ -75,6 +75,8 @@ export interface VyrseBridge {
     onOverlayStop?(callback: () => void): () => void;
     /** the user clicked inside a "show me where" ring */
     onOverlayClicked?(callback: () => void): () => void;
+    /** the main window was minimised or hidden (false) or is back on screen (true) */
+    onWindowShown?(callback: (shown: boolean) => void): () => void;
     /** a photo the phone snapped for the PC */
     onSnap?(callback: (photo: { dataUrl: string; path: string; from: string }) => void): () => void;
     /** this app's version; `check` also asks GitHub for the newest release */

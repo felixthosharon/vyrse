@@ -40,3 +40,20 @@ def test_keeps_other_settings_and_working_templates(tmp_path, monkeypatch):
 def test_name_fallback_when_the_header_is_unreadable(tmp_path):
     assert model_fit.architecture(tmp_path / "gemma-3-1b-it.gguf") == "gemma3"
     assert model_fit.architecture(tmp_path / "Qwen3.5-4B.gguf") == ""
+
+
+def test_each_file_header_is_read_once(tmp_path, monkeypatch):
+    """models_watch asks every 10 s; re-reading headers cost Hermes ~8% of a core (2026-12-01)."""
+    import types
+    import hermes_cli.local_runtime.gguf as gguf
+
+    reads = []
+    monkeypatch.setattr(gguf, "read_gguf_header", lambda p: reads.append(p) or types.SimpleNamespace(architecture="qwen35"))
+    f = tmp_path / "some-model.gguf"
+    f.write_bytes(b"x" * 10)
+    for _ in range(5):
+        assert model_fit.architecture(f) == "qwen35"
+    assert len(reads) == 1
+    f.write_bytes(b"x" * 20)  # replaced by another file: read again
+    assert model_fit.architecture(f) == "qwen35"
+    assert len(reads) == 2

@@ -1,3 +1,5 @@
+import { IS_PHONE } from "@/services/phone";
+
 /** Voice level while ducked (the user may be talking over VYRSE). */
 const DUCK_LEVEL = 0.15;
 
@@ -165,6 +167,24 @@ export class PcmPlayer {
       if (this.sinkId) void this.applySink(this.context);
     }
     if (this.context.state === "suspended") void this.context.resume();
+    this.suspendWhenIdle();
     return this.context;
+  }
+
+  private idleTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /**
+   * A running AudioContext keeps an output stream open, rendering silence, for as long as the app runs
+   * (measured 2026-12-01: ~0.8% of a core each). After 20 s with nothing playing it's suspended; the next
+   * line resumes it. PC only: the phone may only start audio inside a tap (unlockOnGesture).
+   */
+  private suspendWhenIdle(): void {
+    if (IS_PHONE) return;
+    if (this.idleTimer) clearTimeout(this.idleTimer);
+    this.idleTimer = setTimeout(() => {
+      this.idleTimer = null;
+      if (this.sources.size > 0) return this.suspendWhenIdle();
+      if (this.context?.state === "running") void this.context.suspend().catch(() => {});
+    }, 20_000);
   }
 }

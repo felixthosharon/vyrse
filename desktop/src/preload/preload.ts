@@ -15,6 +15,7 @@ const CH = {
   status: 'vyrse:backend:status',
   presence: 'vyrse:presence',
   orbState: 'vyrse:orb-state',
+  windowShown: 'vyrse:window-shown',
   showMain: 'vyrse:show-main',
   orbInteractive: 'vyrse:orb-interactive',
   setTalkShortcut: 'vyrse:set-talk-shortcut',
@@ -78,6 +79,11 @@ const bridge: VyrseBridge = {
       const listener = (_event: IpcRendererEvent, state: OrbState) => callback(state)
       ipcRenderer.on(CH.orbState, listener)
       return () => ipcRenderer.removeListener(CH.orbState, listener)
+    },
+    onWindowShown(callback) {
+      const listener = (_event: IpcRendererEvent, shown: boolean) => callback(Boolean(shown))
+      ipcRenderer.on(CH.windowShown, listener)
+      return () => ipcRenderer.removeListener(CH.windowShown, listener)
     },
     showMain: () => ipcRenderer.send(CH.showMain),
     setInteractive: interactive => ipcRenderer.send(CH.orbInteractive, interactive),

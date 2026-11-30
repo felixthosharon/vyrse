@@ -15,6 +15,8 @@
  * Alerts, reminders and the alarm also play while VYRSE is minimised: that's when they matter.
  */
 
+import { IS_PHONE } from "@/services/phone";
+
 export type UiSound =
   | "arrive" | "spin" | "land" | "tick" | "tick-soft" | "wrong" | "result" | "done"
   | "ask" | "deny" | "flip" | "learned" | "alert" | "reminder" | "alarm" | "reply";
@@ -102,10 +104,27 @@ export function playUiSound(name: UiSound): void {
     source.buffer = buffer;
     source.connect(gain).connect(audio.destination);
     source.start();
+    suspendWhenIdle();
   });
 }
 
 let alarm: { source: AudioBufferSourceNode; gain: GainNode } | null = null;
+
+/**
+ * An idle running AudioContext keeps an output stream open rendering silence (~0.8% of a core, measured
+ * 2026-12-01): suspend it 10 s after the last sound, unless the alarm is ringing. The next sound resumes it.
+ * PC only: the phone may only start audio inside a tap.
+ */
+let idleTimer: ReturnType<typeof setTimeout> | null = null;
+function suspendWhenIdle(): void {
+  if (IS_PHONE) return;
+  if (idleTimer) clearTimeout(idleTimer);
+  idleTimer = setTimeout(() => {
+    idleTimer = null;
+    if (alarm) return suspendWhenIdle();
+    if (context?.state === "running") void context.suspend().catch(() => {});
+  }, 10_000);
+}
 
 /**
  * Ring an alarm: the alarm pattern looping, starting soft and swelling over ~20 s, until stopAlarm().
@@ -127,6 +146,7 @@ export function startAlarm(): void {
     source.connect(gain).connect(audio.destination);
     source.start();
     alarm = { source, gain };
+    suspendWhenIdle();
   });
 }
 

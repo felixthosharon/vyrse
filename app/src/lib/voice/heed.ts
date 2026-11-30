@@ -95,6 +95,15 @@ const FILTERBANK = (() => {
   return fb;
 })();
 
+/** Where each mel row is non-zero: the sums below skip the zeros (same result, ~20x less work). */
+const FILTER_SPAN = FILTERBANK.map((row) => {
+  let first = row.findIndex((v) => v !== 0);
+  if (first < 0) first = row.length;
+  let last = row.length - 1;
+  while (last >= first && row[last] === 0) last--;
+  return [first, last + 1] as const;
+});
+
 /** (T,) → [N_MELS][frames] log-mel with the per-clip mean removed (CMN). */
 export function logMel(audio: Float32Array): Float64Array[] {
   const pad = N_FFT / 2;
@@ -119,8 +128,9 @@ export function logMel(audio: Float32Array): Float64Array[] {
     for (let b = 0; b <= N_FFT / 2; b++) power[b] = Math.fround(re[b]! * re[b]! + im[b]! * im[b]!);
     for (let m = 0; m < N_MELS; m++) {
       const row = FILTERBANK[m]!;
+      const [from, to] = FILTER_SPAN[m]!;
       let s = 0;
-      for (let b = 0; b <= N_FFT / 2; b++) s += row[b]! * power[b]!;
+      for (let b = from; b < to; b++) s += row[b]! * power[b]!;
       out[m]![t] = Math.log(Math.max(s, 1e-9));
     }
   }
@@ -137,7 +147,10 @@ export function logMel(audio: Float32Array): Float64Array[] {
  * Power spectrum of a non-power-of-two length via Bluestein's chirp-z (two radix-2 FFTs of 2^k ≥ 2n):
  * the 1 s gate window is 16000 samples. Only magnitudes are needed, so the output chirp is skipped.
  */
-const chirps = new Map<number, { m: number; wr: Float64Array; wi: Float64Array; br: Float64Array; bi: Float64Array }>();
+const chirps = new Map<
+  number,
+  { m: number; wr: Float64Array; wi: Float64Array; br: Float64Array; bi: Float64Array; ar: Float64Array; ai: Float64Array; hann: Float64Array }
+>();
 function chirp(n: number) {
   let c = chirps.get(n);
   if (!c) {
@@ -161,16 +174,19 @@ function chirp(n: number) {
       }
     }
     fft2(br, bi);
-    c = { m, wr, wi, br, bi };
+    // the gate's Hann window for this length, and work buffers reused every step (it runs 10 times a second)
+    const hann = new Float64Array(n);
+    for (let i = 0; i < n; i++) hann[i] = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / n);
+    c = { m, wr, wi, br, bi, ar: new Float64Array(m), ai: new Float64Array(m), hann };
     chirps.set(n, c);
   }
   return c;
 }
 function powerSpectrum(x: Float64Array): Float64Array {
   const n = x.length;
-  const { m, wr, wi, br, bi } = chirp(n);
-  const ar = new Float64Array(m);
-  const ai = new Float64Array(m);
+  const { m, wr, wi, br, bi, ar, ai } = chirp(n);
+  ar.fill(0, n);
+  ai.fill(0, n);
   for (let k = 0; k < n; k++) {
     ar[k] = x[k]! * wr[k]!;
     ai[k] = x[k]! * wi[k]!;
@@ -195,8 +211,9 @@ export function gate(audio: Float32Array): boolean {
   let sum = 0;
   for (let i = 0; i < n; i++) sum += audio[i]! * audio[i]!;
   if (Math.sqrt(sum / n) < 10 ** (-55 / 20)) return false;
+  const hann = chirp(n).hann;
   const re = new Float64Array(n);
-  for (let i = 0; i < n; i++) re[i] = audio[i]! * (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / n));
+  for (let i = 0; i < n; i++) re[i] = audio[i]! * hann[i]!;
   const power = powerSpectrum(re);
   let total = 0;
   let band = 0;

@@ -10,6 +10,7 @@ import {
   ChevronRight,
   Cpu,
   Info,
+  Keyboard,
   Plug,
   PiggyBank,
   Mic2,
@@ -33,6 +34,7 @@ import { ConnectionsSection } from "./settings/ConnectionsSection";
 import { MemoryNotes } from "./settings/MemoryNotes";
 import { UsageSection } from "./settings/UsageSection";
 import { VoiceSection } from "./settings/VoiceSection";
+import { ShortcutsSection } from "./settings/ShortcutsSection";
 import { searchSettings, type SettingEntry } from "./settings/search-index";
 import { useVyrse } from "@/lib/vyrse/store";
 import type { Settings } from "@/lib/vyrse/types";
@@ -40,7 +42,7 @@ import { TALK_STYLES, type TalkStyle } from "@/lib/vyrse/talk-styles";
 import { cn } from "@/lib/utils";
 import { IS_PHONE } from "@/services/phone";
 
-type PageId = "assistant" | "models" | "voice" | "memory" | "reminders" | "alexa" | "phone" | "connections" | "usage" | "skills" | "appearance" | "about";
+type PageId = "assistant" | "models" | "voice" | "shortcuts" | "memory" | "reminders" | "alexa" | "phone" | "connections" | "usage" | "skills" | "appearance" | "about";
 
 interface PageDef {
   id: PageId;
@@ -56,6 +58,7 @@ const GROUPS: { title: string; pages: PageDef[] }[] = [
       { id: "assistant", label: "Assistant", icon: Sparkles },
       { id: "models", label: "AI models", icon: Cpu },
       { id: "voice", label: "Voice", icon: AudioLines },
+      ...(IS_PHONE ? [] : [{ id: "shortcuts" as const, label: "Keyboard shortcuts", icon: Keyboard }]),
       { id: "memory", label: "Memory & privacy", icon: Brain },
     ],
   },
@@ -234,6 +237,7 @@ export function SettingsPanel() {
     phone: IS_PHONE ? "Connected to your PC" : "Use VYRSE on your Android phone",
     skills: "Add-on know-how Hermes can use",
     about: "Version, updates and the project",
+    shortcuts: "Talk, ask and type from any app",
     connections: "Notion, Linear, Todoist, Dropbox and more",
     usage: "What you used, and what your PC saved you",
     appearance: `${s.theme === "system" ? "System" : s.theme === "dark" ? "Dark" : "Light"} theme · ${s.glass === "off" ? "no glass" : `${s.glass ?? "liquid"} glass`}`,
@@ -347,6 +351,8 @@ export function SettingsPanel() {
         return <ConnectionsSection open={settingsOpen} />;
       case "usage":
         return <UsageSection open={settingsOpen} />;
+      case "shortcuts":
+        return <ShortcutsSection />;
       case "appearance":
         return (
           <>

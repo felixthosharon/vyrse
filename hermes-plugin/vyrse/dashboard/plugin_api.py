@@ -272,21 +272,41 @@ async def wake_train_clear() -> Dict[str, Any]:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
-def _installed_wake_model() -> Path:
-    from hermes_constants import get_hermes_home
+def _wake_section() -> Dict[str, Any]:
     from tools.wake_word import load_wake_word_config
 
-    section = load_wake_word_config().get("heed") or {}
-    return Path(section.get("model") or Path(get_hermes_home()) / "vyrse" / "models" / "wairz.npz")
+    section = load_wake_word_config().get("heed")
+    return section if isinstance(section, dict) else {}
+
+
+def _installed_wake_model() -> Path:
+    from hermes_constants import get_hermes_home
+
+    return Path(_wake_section().get("model") or Path(get_hermes_home()) / "vyrse" / "models" / "wairz.npz")
+
+
+def _wake_options(section: Dict[str, Any]) -> Dict[str, Any]:
+    """wake_word.heed tuning, as the Python engine reads it (wake/__init__.py HeedEngine)."""
+    out: Dict[str, Any] = {}
+    try:
+        if section.get("threshold") is not None:
+            out["threshold"] = float(section["threshold"])
+        out["consecutive_frames"] = int(section.get("consecutive_frames", 2))
+        out["refractory_seconds"] = float(section.get("refractory_seconds", 0.7))
+    except (TypeError, ValueError):
+        pass
+    return out
 
 
 @router.get("/wake-model")
 async def wake_model() -> Dict[str, Any]:
-    """The PC's installed wake-word model as JSON, for the phone app's on-device detector (so the phone
-    listens with the same model: the user's own trained one if they made it)."""
+    """The PC's installed wake-word model as JSON, for VYRSE's own detector (lib/voice/heed.ts, in a worker on
+    the PC and on the phone), so it listens with the same model and tuning: the user's own trained one if they
+    made it."""
     path = _installed_wake_model()
     if not path.is_file():
         raise HTTPException(status_code=404, detail="no wake word model installed")
+    options = _wake_options(_wake_section())
 
     def convert() -> Dict[str, Any]:
         import json
@@ -295,7 +315,7 @@ async def wake_model() -> Dict[str, Any]:
 
         data = np.load(str(path))
         meta = json.loads(bytes(data["meta"]).decode("utf-8"))
-        out: Dict[str, Any] = {"meta": meta, "weights": {}, "sos": [], "zi": []}
+        out: Dict[str, Any] = {"meta": meta, "options": options, "weights": {}, "sos": [], "zi": []}
         for k in data.files:
             if k.startswith("w."):
                 a = data[k].astype(np.float32)

@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
  * A simulated screen: requestAnimationFrame fires on the next refresh of a `hz` display, timers fire on time.
  * Returns how many paced frames ran and how many screen refreshes woke the page.
  */
-async function simulate(hz: number, fps: number, seconds: number) {
+async function simulate(hz: number, fps: number, seconds: number, at?: (now: number, pace: typeof import("../frame-pace")) => void) {
   vi.resetModules();
   const vsync = 1000 / hz;
   let now = 0;
@@ -17,6 +17,8 @@ async function simulate(hz: number, fps: number, seconds: number) {
     jobs.push({ at, fn, frame: true });
     return jobs.length;
   });
+  vi.stubGlobal("cancelAnimationFrame", () => {});
+  vi.stubGlobal("clearTimeout", () => {});
   vi.stubGlobal("setTimeout", (fn: () => void, ms: number) => {
     jobs.push({ at: now + Math.max(1, ms), fn: () => fn(), frame: false });
     return jobs.length;
@@ -30,11 +32,12 @@ async function simulate(hz: number, fps: number, seconds: number) {
     const job = jobs.shift()!;
     if (job.at > seconds * 1000) break;
     now = job.at;
+    at?.(now, pace);
     if (job.frame) wakeups++;
     job.fn(now);
   }
   stop();
-  return { frames, wakeups };
+  return { frames, wakeups, pace, jobs };
 }
 
 afterEach(() => {
@@ -75,5 +78,17 @@ describe("paced frame clock", () => {
     const fn = queued.pop() as (t: number) => void;
     fn(16);
     expect(queued).toHaveLength(0);
+  });
+});
+
+describe("paused while VYRSE is minimised", () => {
+  it("runs no frames between minimise and restore, then carries on", async () => {
+    let state = "on";
+    const { frames } = await simulate(179, 60, 10, (now, pace) => {
+      if (state === "on" && now >= 2000) (pace.setPaced(true), (state = "paused"), setTimeout(() => {}, 4000)); // the restore arrives later
+      if (state === "paused" && now >= 6000) (pace.setPaced(false), (state = "back"));
+    });
+    expect(frames.filter((t) => t > 2020 && t < 6000)).toEqual([]);
+    expect(frames.filter((t) => t >= 6000).length).toBeGreaterThan(200);
   });
 });

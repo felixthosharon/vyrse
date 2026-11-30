@@ -90,6 +90,9 @@ class _Engine:
                 options.intra_op_num_threads = int(section.get("threads", 4))
                 options.inter_op_num_threads = 1
                 options.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
+                # No memory arena (measured 2026-12-01): with it, Hermes grew from ~400 MB to over 1 GB after two
+                # sentences and kept it; without it Kokoro stays at ~400 MB and speaks just as fast.
+                options.enable_cpu_mem_arena = False
                 model_dir = cls.model_dir()
                 started = time.time()
                 session = ort.InferenceSession(str(model_dir / "kokoro-v1.0.onnx"), options, providers=["CPUExecutionProvider"])

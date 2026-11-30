@@ -331,6 +331,8 @@ export interface VoiceBackend {
   speak(): SpeechStream;
   /** score 16 kHz PCM with the wake detector; Hermes saves it for diagnosis */
   micTest(pcm16: Int16Array): Promise<{ wakeMaxProb: number; wakeThreshold: number; wakeTriggered: boolean; savedTo: string }>;
+  /** The PC's installed wake-word model (lib/voice/heed.ts WakeModel), so VYRSE can listen for it itself. */
+  wakeModel?(): Promise<unknown>;
 }
 
 /** A skill installed in Hermes. */

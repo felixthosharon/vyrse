@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import type { MicTestResult } from "@/lib/voice/voice-controller";
 import { useVyrse } from "@/lib/vyrse/store";
-import { TALK_SHORTCUTS, DICTATE_SHORTCUTS, EXPLAIN_SHORTCUTS, QUICK_SHORTCUTS, type DictateShortcut, type ExplainShortcut, type QuickShortcut, type TalkShortcut } from "@/lib/vyrse/types";
 import { Dropdown, Row, Section, Segmented, Slider, SwitchRow } from "./controls";
 import { TALK_STYLES } from "@/lib/vyrse/talk-styles";
 import { IS_PHONE } from "@/services/phone";
@@ -92,38 +91,7 @@ export function VoiceSection() {
         checked={s.voiceActivation}
         onChange={(v) => setSettings({ voiceActivation: v })}
       />
-      <Row label="Talk shortcut" hint="works in any app or game · press again to cancel">
-        <Dropdown
-          value={s.talkShortcut}
-          onChange={(v) => setSettings({ talkShortcut: v })}
-          label="Talk shortcut"
-          options={(Object.keys(TALK_SHORTCUTS) as TalkShortcut[]).map((k) => ({ value: k, label: TALK_SHORTCUTS[k].label }))}
-        />
-      </Row>
-      <Row label="Quick ask" hint="a small ask bar over any app or game">
-        <Dropdown
-          value={s.quickShortcut ?? "alt+space"}
-          onChange={(v) => setSettings({ quickShortcut: v })}
-          label="Quick ask"
-          options={(Object.keys(QUICK_SHORTCUTS) as QuickShortcut[]).map((k) => ({ value: k, label: QUICK_SHORTCUTS[k].label }))}
-        />
-      </Row>
-      <Row label="What's this?" hint="drag a box over anything on screen and VYRSE explains it">
-        <Dropdown
-          value={s.explainShortcut ?? "ctrl+alt+e"}
-          onChange={(v) => setSettings({ explainShortcut: v })}
-          label="What's this?"
-          options={(Object.keys(EXPLAIN_SHORTCUTS) as ExplainShortcut[]).map((k) => ({ value: k, label: EXPLAIN_SHORTCUTS[k].label }))}
-        />
-      </Row>
-      <Row label="Dictate anywhere" hint="types what you say into any app · pause or press again to finish">
-        <Dropdown
-          value={s.dictateShortcut}
-          onChange={(v) => setSettings({ dictateShortcut: v })}
-          label="Dictate anywhere"
-          options={(Object.keys(DICTATE_SHORTCUTS) as DictateShortcut[]).map((k) => ({ value: k, label: DICTATE_SHORTCUTS[k].label }))}
-        />
-      </Row>
+      <p className="text-[10.5px] text-muted-foreground">Talk, Quick ask, What's this? and Dictate shortcuts are in Settings → Keyboard shortcuts.</p>
       <Row label="Voice output" hint="pair your Echo over Bluetooth (“Alexa, pair”) to hear VYRSE on it">
         <Dropdown
           value={outputs.some((o) => o.value === s.outputDevice) ? s.outputDevice : "default"}

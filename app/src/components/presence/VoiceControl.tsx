@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { Mic, Square } from "lucide-react";
 import { useVyrse } from "@/lib/vyrse/store";
 import { cn } from "@/lib/utils";
+import { onFrame } from "@/lib/vyrse/frame-pace";
 
 /**
  * The voice control belongs to the presence, not to the text composer.
@@ -26,10 +27,9 @@ export function VoiceControl({ className }: { className?: string }) {
       ringRef.current.style.opacity = "0";
     }
     if (!active) return;
-    let raf = 0;
     let smooth = 0;
+    // On the shared paced clock (60/30 fps), not every screen refresh (up to 240 Hz): frame-pace.ts.
     const tick = () => {
-      raf = requestAnimationFrame(tick);
       // Perceptual response: tiny ambient noise stays visually quiet while
       // actual speech still produces a clear presence reaction.
       const raw = busy ? 0.28 : Math.max(0, Math.min(1, levelRef.current));
@@ -52,8 +52,7 @@ export function VoiceControl({ className }: { className?: string }) {
         }
       }
     };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
+    return onFrame(tick);
   }, [listening, active, busy, levelRef]);
 
   const status = listening
